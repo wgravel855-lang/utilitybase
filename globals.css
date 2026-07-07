@@ -1,0 +1,44 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { track } from "@/lib/analytics";
+
+// Reusable ad placeholder. Each variant reserves fixed dimensions so layout
+// never shifts when a real ad network is dropped in. Replace the inner
+// placeholder with your ad network's tag (AdSense, Carbon, etc.).
+const SIZES: Record<string, { h: string; label: string }> = {
+  banner: { h: "h-[90px]", label: "728×90 leaderboard" },
+  inline: { h: "h-[100px]", label: "responsive inline" },
+  "below-tool": { h: "h-[100px]", label: "responsive below tool" },
+  sidebar: { h: "h-[600px]", label: "300×600 sidebar" },
+  "mobile-sticky": { h: "h-[50px]", label: "320×50 mobile" },
+};
+
+export function AdSlot({ variant, className = "" }: { variant: keyof typeof SIZES; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const fired = useRef(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting) && !fired.current) {
+        fired.current = true;
+        track("ad_impression", { variant });
+        obs.disconnect();
+      }
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [variant]);
+
+  const size = SIZES[variant];
+  return (
+    <div ref={ref} className={`${size.h} ${className}`} aria-hidden="true">
+      <div className="flex h-full w-full flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface/60">
+        <span className="font-mono text-[10px] uppercase tracking-widest text-faint">Advertisement</span>
+        <span className="mt-1 font-mono text-[10px] text-faint/70">{size.label}</span>
+      </div>
+    </div>
+  );
+}
